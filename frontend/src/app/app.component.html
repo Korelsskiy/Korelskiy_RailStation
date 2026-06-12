@@ -1,0 +1,171 @@
+<header class="hero">
+  <div>
+    <p class="eyebrow">Информационная база</p>
+    <h1>Казанский вокзал Москвы</h1>
+    <p class="subtitle">CRUD-карточки поездов, поиск по конечным пунктам следования, прибытия и отправления.</p>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel form-panel">
+    <div class="panel-title">
+      <h2>{{ editingId === null ? 'Добавить карточку' : 'Изменить карточку' }}</h2>
+      <button class="secondary" type="button" (click)="resetForm()" *ngIf="editingId !== null">Отменить редактирование</button>
+    </div>
+
+    <form class="card-form" (ngSubmit)="save()" #trainForm="ngForm">
+      <label>
+        Номер поезда *
+        <input name="train_number" [(ngModel)]="form.train_number" required maxlength="20" placeholder="016Й">
+      </label>
+
+      <label>
+        Название
+        <input name="train_name" [(ngModel)]="form.train_name" maxlength="100" placeholder="Двухэтажный состав">
+      </label>
+
+      <label>
+        Тип движения *
+        <select name="direction" [(ngModel)]="form.direction" required>
+          <option value="departure">Отправление</option>
+          <option value="arrival">Прибытие</option>
+        </select>
+      </label>
+
+      <label>
+        Начальный пункт *
+        <input name="origin_station" [(ngModel)]="form.origin_station" required maxlength="120">
+      </label>
+
+      <label>
+        Конечный пункт *
+        <input name="destination_station" [(ngModel)]="form.destination_station" required maxlength="120" placeholder="Самара">
+      </label>
+
+      <label class="wide">
+        Основные промежуточные станции
+        <textarea name="intermediate_stations" [(ngModel)]="form.intermediate_stations" rows="2" placeholder="Рязань-2, Пенза, Сызрань"></textarea>
+      </label>
+
+      <label>
+        Время по расписанию *
+        <input name="scheduled_time" type="datetime-local" [(ngModel)]="form.scheduled_time" required>
+      </label>
+
+      <label>
+        Фактическое время
+        <input name="actual_time" type="datetime-local" [(ngModel)]="form.actual_time">
+      </label>
+
+      <label>
+        Платформа
+        <input name="platform" [(ngModel)]="form.platform" maxlength="20" placeholder="Платформа 6">
+      </label>
+
+      <label>
+        Путь
+        <input name="track_number" [(ngModel)]="form.track_number" maxlength="20" placeholder="Путь 10">
+      </label>
+
+      <label>
+        Статус *
+        <select name="status" [(ngModel)]="form.status" required>
+          <option *ngFor="let item of statuses" [value]="item">{{ item }}</option>
+        </select>
+      </label>
+
+      <label>
+        Тип поезда
+        <input name="train_type" [(ngModel)]="form.train_type" maxlength="80" placeholder="скорый поезд">
+      </label>
+
+      <label>
+        Перевозчик
+        <input name="carrier" [(ngModel)]="form.carrier" maxlength="120" placeholder="ФПК">
+      </label>
+
+      <label class="wide">
+        Примечание
+        <textarea name="notes" [(ngModel)]="form.notes" rows="2"></textarea>
+      </label>
+
+      <div class="actions wide">
+        <button class="primary" type="submit" [disabled]="trainForm.invalid">
+          {{ editingId === null ? 'Добавить' : 'Сохранить изменения' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">
+      <h2>Табло поездов</h2>
+      <span class="counter">{{ cards.length }} карточек</span>
+    </div>
+
+    <div class="filters">
+      <input [(ngModel)]="search" placeholder="Поиск: Самара, Адлер, Казань..." (keyup.enter)="loadCards()">
+      <select [(ngModel)]="directionFilter">
+        <option value="">Все типы</option>
+        <option value="departure">Отправление</option>
+        <option value="arrival">Прибытие</option>
+      </select>
+      <select [(ngModel)]="statusFilter">
+        <option value="">Все статусы</option>
+        <option *ngFor="let item of statuses" [value]="item">{{ item }}</option>
+      </select>
+      <button class="primary" type="button" (click)="loadCards()">Найти</button>
+      <button class="secondary" type="button" (click)="clearFilters()">Сброс</button>
+    </div>
+
+    <p class="message success" *ngIf="successMessage">{{ successMessage }}</p>
+    <p class="message error" *ngIf="errorMessage">{{ errorMessage }}</p>
+    <p class="loading" *ngIf="loading">Загрузка...</p>
+
+    <div class="table-wrapper" *ngIf="!loading">
+      <table>
+        <thead>
+          <tr>
+            <th>Время</th>
+            <th>Тип</th>
+            <th>Поезд</th>
+            <th>Маршрут</th>
+            <th>Путь</th>
+            <th>Статус</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let card of cards">
+            <td>
+              <strong>{{ card.scheduled_time | date:'HH:mm' }}</strong>
+              <span *ngIf="card.actual_time" class="muted">факт: {{ card.actual_time | date:'HH:mm' }}</span>
+            </td>
+            <td><span class="badge">{{ directionLabel(card.direction) }}</span></td>
+            <td>
+              <strong>{{ card.train_number }}</strong>
+              <span class="muted" *ngIf="card.train_name">{{ card.train_name }}</span>
+              <span class="muted" *ngIf="card.train_type">{{ card.train_type }}</span>
+            </td>
+            <td>
+              <strong>{{ card.origin_station }} → {{ card.destination_station }}</strong>
+              <span class="muted" *ngIf="card.intermediate_stations">{{ card.intermediate_stations }}</span>
+            </td>
+            <td>
+              <span>{{ card.platform || '—' }}</span>
+              <span class="muted">{{ card.track_number || '—' }}</span>
+            </td>
+            <td><span class="status">{{ card.status }}</span></td>
+            <td class="row-actions">
+              <button class="secondary" type="button" (click)="edit(card)">Изменить</button>
+              <button class="danger" type="button" (click)="remove(card)">Удалить</button>
+            </td>
+          </tr>
+          <tr *ngIf="cards.length === 0">
+            <td colspan="7" class="empty">Карточки не найдены</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
